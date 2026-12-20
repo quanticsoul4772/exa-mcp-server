@@ -17,11 +17,11 @@ npm run inspector      # Test with MCP Inspector
 
 ## Architecture Overview
 
-An MCP server (stdio) exposing Exa AI APIs as tools. TypeScript, ES modules (`.js` extensions in imports), `@modelcontextprotocol/sdk`, Zod schemas, Axios.
+An MCP server (stdio or HTTP) exposing Exa AI APIs as tools. TypeScript, ES modules (`.js` extensions in imports), `@modelcontextprotocol/sdk`, Zod schemas, Axios.
 
 ### Core Components
 
-1. **Entry point** (`src/index.ts`): yargs CLI (`--tools`, `--list-tools`), maps removed tool names to replacements via `resolveToolNames`, then serves `buildServer()` over stdio.
+1. **Entry point** (`src/index.ts`): yargs CLI (`--tools`, `--list-tools`), maps removed tool names to replacements via `resolveToolNames`, then calls `serve()` (`src/serve.ts`): `buildServer()` over stdio, or one per session over HTTP (`src/http.ts`: token and Host checks, sessions, request log).
    **Server** (`src/server.ts`): `buildServer(tools)` creates the `McpServer` with `instructions` (`src/instructions.ts`) and registers each tool with `registerTool` (title, description, input schema, annotations). Handlers receive the SDK's `extra` (abort `signal`, `requestId`, `_meta.progressToken`, `sendNotification`).
 
 2. **Tool registry** (`src/tools/index.ts`): a single `toolRegistry` object listing every tool, plus `toolAliases` for names removed in 0.5.0. Tools do not self-register.
@@ -81,7 +81,7 @@ An MCP server (stdio) exposing Exa AI APIs as tools. TypeScript, ES modules (`.j
 
 ## Important Notes
 
-- Communicates over stdio with MCP clients.
+- Communicates with MCP clients over stdio, or over HTTP with `EXA_TRANSPORT=http`.
 - Tool names must be unique and avoid conflicts with clients' built-in tools.
 - Configuration is validated at startup (fail fast).
 - TypeScript targets ES2022 with Node16 module resolution; ESLint requires semicolons.

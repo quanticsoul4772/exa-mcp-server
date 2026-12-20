@@ -16,7 +16,7 @@ This is a Model Context Protocol (MCP) server that provides Exa AI search capabi
 - Plugin-based tool system with central registry in `src/tools/config.ts`
 - Each tool implements the `ToolRegistry` interface with Zod schemas for validation
 - Uses ES modules with `.js` extensions in imports
-- MCP server communicates via stdio with clients
+- MCP server communicates with clients via stdio, or over HTTP with `EXA_TRANSPORT=http`
 
 ## Testing
 

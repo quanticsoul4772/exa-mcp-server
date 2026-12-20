@@ -23,6 +23,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Documentation inconsistencies
 - Missing information in developer guide
 
+## [0.10.0] - 2026-12-19
+
+### Added
+- Streamable HTTP transport: `EXA_TRANSPORT=http` serves MCP at `/mcp` for remote clients, such as a claude.ai connector behind a tunnel. stdio stays the default.
+  - Settings: `EXA_HTTP_BIND` (loopback only), `EXA_HTTP_TOKEN` (required) and `EXA_HTTP_ALLOWED_HOSTS`. An invalid value stops startup, also under stdio.
+  - One session per client, and one log line per request without header values.
+
 ## [0.9.1] - 2026-10-10
 
 ### Added
