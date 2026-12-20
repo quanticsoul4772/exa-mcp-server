@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import dotenv from 'dotenv';
+import { BlockList, isIP } from 'node:net';
 import { SERVER_VERSION } from '../version.js';
 
 // Load .env once at module initialization. quiet: dotenv otherwise prints a
@@ -8,6 +9,22 @@ import { SERVER_VERSION } from '../version.js';
 // working directory, e.g. keys the MCP client's environment does not carry.
 // Variables already in the environment take precedence over the file.
 dotenv.config({ quiet: true, ...(process.env.DOTENV_CONFIG_PATH && { path: process.env.DOTENV_CONFIG_PATH }) });
+
+// Addresses EXA_HTTP_BIND may name: the server is reached through a local tunnel only
+const loopback = new BlockList();
+loopback.addSubnet('127.0.0.0', 8, 'ipv4');
+loopback.addAddress('::1', 'ipv6');
+
+// "127.0.0.1:8788" or "[::1]:8788": an address, bracketed when IPv6, then a port
+const bindPattern = /^(?:\[([^\]]+)\]|([^:[\]]+)):(\d{1,5})$/;
+
+/** Host and port of an EXA_HTTP_BIND value, or undefined */
+function parseBind(value: string): { host: string; port: number } | undefined {
+  const match = bindPattern.exec(value);
+  const host = match?.[1] ?? match?.[2];
+  const port = Number(match?.[3]);
+  return host && isIP(host) && port <= 65535 ? { host, port } : undefined;
+}
 
 /**
  * Environment configuration schema with strict validation
@@ -79,6 +96,33 @@ const configSchema = z.object({
   }).default({}).refine(
     s => s.mode === 'off' || s.apiKey !== undefined,
     { message: 'TYPESAFE_API_KEY is required when JEV_SCREEN is shadow or warn', path: ['apiKey'] }
+  ),
+
+  // Transport: stdio, or Streamable HTTP behind a token
+  http: z.object({
+    transport: z.enum(['stdio', 'http'], {
+      errorMap: () => ({ message: 'EXA_TRANSPORT must be stdio or http' })
+    }).default('stdio'),
+    bind: z.string().default('127.0.0.1:8788').transform((value, ctx) => {
+      const bind = parseBind(value);
+      if (bind && loopback.check(bind.host, isIP(bind.host) === 6 ? 'ipv6' : 'ipv4')) return bind;
+      ctx.addIssue({ code: 'custom', message: 'EXA_HTTP_BIND must be a loopback IP and port' });
+      return z.NEVER;
+    }),
+    token: z.string().trim().min(32, 'EXA_HTTP_TOKEN must be at least 32 characters').superRefine((value, ctx) => {
+      const at = value.search(/[^!-~]/) + 1;
+      if (at) ctx.addIssue({ code: 'custom', message: `EXA_HTTP_TOKEN must be visible ASCII only; character ${at} is not` });
+    }).optional(),
+    allowedHosts: z.string().optional().transform((value, ctx) => {
+      const hosts = value?.split(',').map(h => h.trim().toLowerCase().replace(/:443$/, '')) ?? [];
+      if (!hosts.every(h => /^([\w.-]+|\[[\da-f:.]+\])(:[1-9]\d*)?$/.test(h) && Number(/:(\d+)$/.exec(h)?.[1] ?? 1) <= 65535)) {
+        ctx.addIssue({ code: 'custom', message: 'EXA_HTTP_ALLOWED_HOSTS entries must be a host with an optional port' });
+      }
+      return hosts;
+    })
+  }).default({}).refine(
+    h => h.transport !== 'http' || h.token !== undefined,
+    { message: 'EXA_HTTP_TOKEN is required when EXA_TRANSPORT is http', path: ['token'] }
   )
 }).strict();
 
@@ -127,6 +171,12 @@ function createRawConfig() {
       threshold: process.env.JEV_SCREEN_THRESHOLD,
       auditLog: process.env.JEV_AUDIT_LOG || undefined,
       timeout: process.env.JEV_TIMEOUT
+    },
+    http: {
+      transport: process.env.EXA_TRANSPORT,
+      bind: process.env.EXA_HTTP_BIND,
+      token: process.env.EXA_HTTP_TOKEN || undefined,
+      allowedHosts: process.env.EXA_HTTP_ALLOWED_HOSTS
     }
   };
 }
@@ -253,6 +303,10 @@ export function getSanitizedConfig(): Record<string, unknown> {
     jevScreen: {
       ...config.jevScreen,
       apiKey: config.jevScreen.apiKey ? '[REDACTED]' : undefined
+    },
+    http: {
+      ...config.http,
+      token: config.http.token ? '[REDACTED]' : undefined
     }
   };
 }

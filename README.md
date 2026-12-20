@@ -149,6 +149,21 @@ exa-mcp-server                                        # tools on by default
 | `JEV_SCREEN_THRESHOLD` | No | `0.35` | Score at which `warn` shows the warning |
 | `JEV_AUDIT_LOG` | No | unset | Append one JSON line per screened page (url, score or error) to this file |
 | `JEV_MODEL` / `TYPESAFE_BASE_URL` / `JEV_TIMEOUT` | No | `jev-latest` / `https://api.typesafe.ai/v1` / `30000` | TypeSafe settings |
+| `EXA_TRANSPORT` | No | `stdio` | `stdio`, or `http` for MCP over Streamable HTTP at `/mcp` |
+| `EXA_HTTP_BIND` | No | `127.0.0.1:8788` | Loopback IP and port to listen on |
+| `EXA_HTTP_TOKEN` | For `http` | unset | At least 32 visible ASCII characters, no spaces. Clients send it as `x-api-key` or `Authorization: Bearer` |
+| `EXA_HTTP_ALLOWED_HOSTS` | No | unset | Comma-separated `Host` values allowed besides `localhost`, `127.0.0.1`, `::1` and the listen address. An entry also matches with port 443; include any other port in the entry |
+
+An invalid `EXA_TRANSPORT` or `EXA_HTTP_*` value stops startup. Serving over HTTP, with the token in a file:
+
+```bash
+EXA_TRANSPORT=http \
+EXA_HTTP_TOKEN="$(cat ~/.exa-http-token)" \
+EXA_HTTP_ALLOWED_HOSTS=exa.example.com \
+node build/index.js
+```
+
+Each request logs one line at `INFO`. With `NODE_ENV=production` the default level is `ERROR`; set `LOG_LEVEL=INFO` to see those lines.
 
 ## Development
 
@@ -164,6 +179,8 @@ Source layout:
 
 - `src/index.ts`: entry point and CLI
 - `src/server.ts`: builds the MCP server and registers tools (title, description, schema, hints)
+- `src/serve.ts`: serves over stdio or HTTP, as `EXA_TRANSPORT` says
+- `src/http.ts`: HTTP server: token and `Host` checks, sessions, request log
 - `src/instructions.ts`: guidance sent to clients at initialization
 - `src/tools/`: one file per tool; `index.ts` holds the registry and old-name aliases
 - `src/utils/`: HTTP client, formatter, cache, rate limiter, logging

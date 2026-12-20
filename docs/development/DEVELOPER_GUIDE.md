@@ -41,7 +41,7 @@ exa-mcp-server/
 #### 1. MCP Server (`src/index.ts`)
 
 The main server class that:
-- Initializes the MCP server with stdio transport
+- Starts the MCP server over stdio or HTTP, as `EXA_TRANSPORT` says (`src/serve.ts`, `src/http.ts`)
 - Registers tools based on CLI arguments
 - Validates environment variables
 - Handles tool execution requests

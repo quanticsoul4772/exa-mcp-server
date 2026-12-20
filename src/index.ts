@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import yargs from 'yargs';
 import { hideBin } from 'yargs/helpers';
 
@@ -9,7 +8,7 @@ import { getConfig } from "./config/index.js";
 import { toolRegistry, resolveToolNames } from "./tools/index.js";
 import { logInfo, logError, logWarn } from "./utils/pinoLogger.js";
 import { CLIArguments } from "./types/cli.js";
-import { buildServer } from "./server.js";
+import { serve } from "./serve.js";
 
 /**
  * Exa AI Web Search MCP Server
@@ -21,21 +20,6 @@ import { buildServer } from "./server.js";
  * The server provides tools for web search, page fetching, answers with
  * citations, code search, research agent runs, scheduled monitors and Websets.
  */
-
-/**
- * Build the server and serve it over stdio
- */
-async function run(specifiedTools: Set<string>): Promise<void> {
-  const { server, registered } = buildServer(specifiedTools);
-  logInfo(`Starting Exa MCP server with ${registered.length} tools: ${registered.join(', ')}`);
-
-  const transport = new StdioServerTransport();
-  transport.onerror = (error) => {
-    logError(`Transport error: ${error.message}`);
-  };
-  await server.connect(transport);
-  logInfo("Exa Search MCP server running on stdio");
-}
 
 // Main entry point
 async function main() {
@@ -88,7 +72,7 @@ async function main() {
     const config = getConfig();
     logInfo(`Configuration loaded successfully for environment: ${config.environment.nodeEnv}`);
 
-    await run(specifiedTools);
+    await serve(specifiedTools, config.http);
   } catch (error) {
     logError(`Fatal server error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);

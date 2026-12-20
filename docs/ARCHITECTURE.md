@@ -10,7 +10,7 @@ The exa-mcp-server is built on a modular, plugin-based architecture that provide
 ┌──────────────────────────────────────────────────────────────────┐
 │                         MCP Client (Claude)                       │
 └────────────────────────┬─────────────────────────────────────────┘
-                         │ stdio (JSON-RPC)
+                         │ stdio or HTTP (JSON-RPC)
 ┌────────────────────────▼─────────────────────────────────────────┐
 │                        MCP Server Layer                           │
 │  ┌──────────────────────────────────────────────────────────┐   │
@@ -69,7 +69,7 @@ The main server initialization point that:
 - Sets up the MCP server using `@modelcontextprotocol/sdk`
 - Parses command-line arguments with yargs
 - Dynamically registers tools based on CLI flags
-- Handles stdio communication with MCP clients
+- Handles stdio or HTTP communication with MCP clients
 
 ```typescript
 // Simplified structure
@@ -255,7 +255,7 @@ class URLValidator {
 ```
 1. Client Request
    ↓
-2. MCP Server receives via stdio
+2. MCP Server receives via stdio or HTTP
    ↓
 3. Request routing to tool handler
    ↓
